@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Bell, Mail } from "lucide-react";
+
 import { sendGAEvent } from "@next/third-parties/google";
+
 import { Button, Form, TextField } from "@checkergie/ui";
 import { waitlistSubscribeRequestSchema, warmUpWaitlistApi } from "@checkergie/api";
 
@@ -17,20 +18,18 @@ const warmUpOnce = () => {
 
 export interface WaitlistEmailFormProps {
   id: string;
-  /* GA 이벤트에서 히어로·하단 폼을 구분하는 값 */
-  formLocation: "hero" | "beta";
-  align?: "left" | "center";
-  /* LandingPage의 이메일 등록 처리로 연결. 모달은 부모에서 제어 */
-  onRequestSubscribe?: (email: string) => void | Promise<void>;
+  onRequestSubscribe: (email: string) => void | Promise<void>;
+  onOpenTerms: () => void;
+  onOpenPrivacy: () => void;
 }
 
-const WaitlistEmailForm = ({ id, formLocation, align = "center", onRequestSubscribe }: WaitlistEmailFormProps) => {
+const WaitlistEmailForm = ({ id, onRequestSubscribe, onOpenTerms, onOpenPrivacy }: WaitlistEmailFormProps) => {
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting || !onRequestSubscribe) return;
+    if (submitting) return;
 
     const email = String(new FormData(event.currentTarget).get("email") ?? "").trim();
     const result = waitlistSubscribeRequestSchema.safeParse({ email });
@@ -46,7 +45,7 @@ const WaitlistEmailForm = ({ id, formLocation, align = "center", onRequestSubscr
     try {
       await onRequestSubscribe(email);
     } catch {
-      sendGAEvent("event", "waitlist_submit_result", { form_location: formLocation, result: "error" });
+      sendGAEvent("event", "waitlist_submit_result", { form_location: "beta", result: "error" });
       setMessage(REQUEST_FAILED_MESSAGE);
     } finally {
       setSubmitting(false);
@@ -59,47 +58,44 @@ const WaitlistEmailForm = ({ id, formLocation, align = "center", onRequestSubscr
   };
 
   return (
-    <Form
-      id={id}
-      className={`gap-cg-0 w-full max-w-140 ${align === "left" ? "ml-0 mr-auto" : "mx-auto"} scroll-mt-[calc(var(--landing-header-height,calc(var(--spacing-cg-1)*28))+var(--spacing-cg-6))]`}
-      onSubmit={handleSubmit}
-    >
+    <Form id={id} className="min-w-0 gap-cg-2" onSubmit={handleSubmit}>
       <Form.Field
         name="email"
         label="알림 받을 이메일"
-        visuallyHiddenLabel
         required
-        className="gap-cg-3 [&>p]:px-cg-0 [&>p:not([aria-live])]:text-(--landing-text-inverse-muted)"
-        help="등록하면 개인정보 수집·이용에 동의하는 것으로 봅니다. 수집된 이메일은 출시 알림 외 다른 용도로 사용하지 않습니다."
+        className="gap-cg-2"
+        help={
+          <span className="signup-help">
+            신청하면 이메일 수집 및 이용에 동의하게 됩니다. 이메일은 출시 알림에만 사용해요.{" "}
+            <button type="button" aria-haspopup="dialog" onClick={onOpenTerms}>이용약관</button>
+            {" · "}
+            <button type="button" aria-haspopup="dialog" onClick={onOpenPrivacy}>개인정보처리방침</button>
+          </span>
+        }
       >
-        <TextField
-          name="email"
-          type="email"
-          className="text-cg-body-lg sm:text-cg-body-sm"
-          required
-          autoComplete="email"
-          placeholder="이메일 주소를 입력해주세요…"
-          onFocus={warmUpOnce}
-          onInput={handleEmailInput}
-          // 브라우저 기본 검증과 스키마 검증 실패 모두 invalid 이벤트로 들어온다.
-          onInvalid={() => sendGAEvent("event", "waitlist_submit_result", { form_location: formLocation, result: "invalid" })}
-          leadingIcon={<Mail size={20} aria-hidden="true" />}
-          wrapperClassName="[&>span:has(>button[type=submit])]:pr-0 [&&]:rounded-cg-full [&&]:bg-cg-border [&&]:text-cg-ink [&&]:pr-[calc(var(--spacing-cg-1))] [&&]:shadow-[inset_4px_4px_8px_rgba(201,208,217,0.8),inset_-4px_-4px_8px_rgba(255,255,255,0.6)] [&&:not(:has(input[aria-invalid=true]))]:focus-within:border-cg-border [&&:not(:has(input[aria-invalid=true]))]:focus-within:ring-3 [&&:not(:has(input[aria-invalid=true]))]:focus-within:ring-(--landing-accent)/45 motion-reduce:transition-none"
-          trailingAction={
-            <Button
-              type="submit"
-              size="sm"
-              className="[&&]:hover:bg-cg-action [&&]:hover:text-cg-ink motion-safe:hover:-translate-y-px hover:shadow-[0_8px_18px_rgba(255,200,87,0.42)]"
-              loading={submitting}
-              onClick={() => sendGAEvent("event", "waitlist_submit_click", { form_location: formLocation })}
-              trailingIcon={<Bell size={16} />}
-            >
-              알림 받기
-            </Button>
-          }
-        />
+        <div className="waitlist-fields">
+          <TextField
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="name@example.com"
+            onFocus={warmUpOnce}
+            onInput={handleEmailInput}
+            onInvalid={() => sendGAEvent("event", "waitlist_submit_result", { form_location: "beta", result: "invalid" })}
+            wrapperClassName="min-w-0 w-full min-h-11"
+          />
+          <Button
+            type="submit"
+            loading={submitting}
+            className="min-h-11 shrink-0 whitespace-nowrap"
+            onClick={() => sendGAEvent("event", "waitlist_submit_click", { form_location: "beta" })}
+          >
+            알림 신청하기
+          </Button>
+        </div>
       </Form.Field>
-      <p role="status" className="text-cg-caption-sm text-(--landing-text-inverse-muted) mt-cg-3 empty:hidden">{message}</p>
+      <p role="status" className="text-cg-caption-sm text-cg-text empty:hidden">{message}</p>
     </Form>
   );
 };
